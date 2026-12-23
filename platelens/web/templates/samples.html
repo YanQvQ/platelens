@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  验证集评测：抽 N 张带真值的图片跑一遍，把预测与真值逐字符对齐。
+     这是唯一需要人工看「对/错」的页面，统计看板只展示汇总数字。  -#}
+{% if not dataset_enabled %}
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>验证集评测</h2></div>
+    <span class="tag">未开启</span>
+  </div>
+  <div class="card-body">
+    <div class="empty">
+      {{ ui_icon('inbox') }}
+      <b>数据集功能未开启</b>
+      <p>本仓库不内置数据集，验证集评测需要本地数据支撑。识别与历史记录不受影响，可正常使用。</p>
+      <p class="hint" style="margin-top:6px">
+        {%- if is_admin -%}
+          在系统设置中开启「启用数据集功能」，并按准备步骤生成数据摘要。
+        {%- else -%}
+          如需使用，请联系管理员在系统设置中开启。
+        {%- endif -%}
+      </p>
+      <a class="btn ghost" href="{{ url_for('pages.settings') }}">前往系统设置</a>
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>抽样评测</h2></div>
+    <span class="hint">街景 {{ total_samples }} 张 · 裁剪车牌 {{ total_rec_samples }} 张</span>
+  </div>
+  <div class="card-body">
+    <div class="toolbar">
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label for="source-select">评测数据</label>
+        <select class="select" id="source-select">
+          <option value="detect">街景图 · {{ total_samples }} 张（检测 + 识别）</option>
+          <option value="rec">裁剪车牌 · {{ total_rec_samples }} 张（仅识别，31 省）</option>
+        </select>
+      </div>
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label for="num-input">抽样数量</label>
+        <input class="input mono" id="num-input" type="number" min="1" max="12" value="8" style="width:80px">
+        <span class="hint">最多 12 张，逐张推理并对比</span>
+      </div>
+      <button class="btn primary" type="button" id="run-btn">开始评测</button>
+      <button class="btn ghost" type="button" id="run-all-btn">{{ ui_icon('cpu') }}全量评估</button>
+      <span class="hint" id="run-status" role="status"></span>
+    </div>
+
+    {% if evaluation %}
+    <div class="metric-strip" style="margin-top:14px">
+      <div class="metric"><span>整串准确率</span><b>{{ "%.1f"|format((evaluation.get('plate_exact_acc', 0) or 0) * 100) }}%</b><small>街景端到端</small></div>
+      <div class="metric"><span>字符准确率</span><b>{{ "%.1f"|format((evaluation.get('char_acc', 0) or 0) * 100) }}%</b><small>逐字符比对</small></div>
+      <div class="metric"><span>检测召回</span><b>{{ "%.1f"|format((evaluation.get('det_recall_iou50', 0) or 0) * 100) }}%</b><small>IoU 0.5</small></div>
+      <div class="metric"><span>平均耗时</span><b>{{ evaluation.get('avg_ms', 0) | ms }}</b><small>{{ evaluation.get('num_images', 0) }} 张</small></div>
+    </div>
+    {% set rec = evaluation.get('rec_eval') or {} %}
+    {% if rec.get('num_images') %}
+    <div class="metric-strip" style="margin-top:10px">
+      <div class="metric"><span>识别整串准确率</span><b>{{ "%.1f"|format((rec.get('plate_exact_acc', 0) or 0) * 100) }}%</b><small>裁剪车牌</small></div>
+      <div class="metric"><span>识别字符准确率</span><b>{{ "%.1f"|format((rec.get('char_acc', 0) or 0) * 100) }}%</b><small>逐字符比对</small></div>
+      <div class="metric"><span>覆盖省份</span><b>{{ rec.get('by_province', {}) | length }}</b><small>31 省均衡</small></div>
+      <div class="metric"><span>车牌长度</span><b>{{ rec.get('by_length', {}) | length }}</b><small>{% for key, acc in (rec.get('by_length') or {}).items() %}{{ key }} {{ acc.get('num', 0) }} 张{% if not loop.last %} / {% endif %}{% endfor %}</small></div>
+    </div>
+    {% endif %}
+    <p class="hint" style="margin-top:8px">以上为最近一次全量评估的历史结果；下面的抽样只用于快速验证当前模型状态。</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card" id="result-card" style="margin-top:16px" hidden>
+  <div class="card-head">
+    <div class="ch-title"><h2>逐张对比</h2></div>
+    <span class="hint" id="result-meta" role="status"></span>
+  </div>
+  <div class="card-body" id="result-body"></div>
+</section>
+
+<section class="card" id="empty-card" style="margin-top:16px">
+  <div class="card-body">
+    <div class="empty">
+      {{ ui_icon('check') }}
+      <b>抽样结果会出现在这里</b>
+      <p>点击「开始评测」，系统会从所选验证集随机抽取图片，并把预测车牌与真值逐字符对比。</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if dataset_enabled %}
+<script src="{{ url_for('static', filename='js/samples.js') }}" defer></script>
+{% endif %}
+{% endblock %}

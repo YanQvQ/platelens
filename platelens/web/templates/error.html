@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+  <div class="error-page">
+    <div class="error-code mono" aria-hidden="true">{{ code }}</div>
+    <div class="error-copy">
+      <span class="label">请求未完成</span>
+      <h2>{{ title }}</h2>
+      <p>{{ message }}</p>
+      <div class="row" style="margin-top:10px">
+        <a class="btn primary" href="{{ url_for('pages.stats') }}">回到仪表台</a>
+        <a class="btn quiet" href="{{ url_for('pages.img_predict') }}">去图片识别</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "auth_base.html" %}
+
+{% block title %}注册 · PlateLens{% endblock %}
+
+{% block content %}
+<h1 class="auth-title">创建账号</h1>
+<p class="auth-sub">每个账号有独立的识别历史、仪表台与设置。</p>
+
+{% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
+
+<form class="auth-form" method="post" action="{{ url_for('pages.register_submit') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <label class="field">
+    <span>用户名</span>
+    <input class="input" type="text" name="username" value="{{ username }}"
+           required minlength="2" maxlength="24" autocomplete="username"
+           placeholder="2–24 位，字母 / 数字 / 下划线" autofocus>
+  </label>
+
+  <label class="field">
+    <span>密码</span>
+    <input class="input" type="password" name="password" required minlength="6"
+           autocomplete="new-password" placeholder="至少 6 位">
+  </label>
+
+  <label class="field">
+    <span>确认密码</span>
+    <input class="input" type="password" name="password2" required minlength="6"
+           autocomplete="new-password" placeholder="再输入一次">
+  </label>
+
+  <button class="btn primary block" type="submit">注册</button>
+</form>
+
+<p class="auth-alt">已有账号？<a href="{{ url_for('pages.login') }}">登录</a></p>
+{% endblock %}

@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 数据集与训练中间产物（体积大，可由 scripts 重新生成）
+data/raw/
+data/external/
+data/ccpd_subset_30k.zip
+data/detect/
+data/rec/
+data/dataset_summary.json
+runs/
+
+# 运行期产物
+outputs/history/
+outputs/uploads/
+outputs/platelens.db
+outputs/settings.json
+outputs/province_prior.json
+outputs/batch/
+outputs/cli_result/
+outputs/evaluation.json
+outputs/secret_key
+outputs/*.log
+outputs/demo_*.jpg
+logs*.txt
+
+# 截图与调试临时目录
+.screenshots/
+_unslop_shots/
+
+# 未被 README 引用的草图资源
+docs/cover.png
+
+# 模型权重随仓库分发（数据与训练中间产物不入库）
+
+# 编辑器
+.vscode/
+.idea/

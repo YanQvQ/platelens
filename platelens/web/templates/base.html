@@ -1,0 +1,147 @@
+{% from "partials/icons.html" import nav_icon, ui_icon %}
+{% set meta = page_meta.get(active_page) or {"group": "PlateLens", "title": "页面", "sub": ""} -%}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PlateLens：基于 YOLOv8 与 CRNN 的车牌检测识别系统。单图 / 批量 / 视频识别，验证集评测、历史管理、统计看板与模型设置。">
+  <meta name="theme-color" content="#ffffff">
+  <script>
+    /* 画第一屏之前定下主题：先读本地选择，没有就跟随系统，避免闪白。 */
+    (function () {
+      try {
+        var saved = localStorage.getItem('pl-theme');
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0d1017' : '#ffffff';
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ meta.title }} · PlateLens</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-page="{{ active_page }}">
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<div class="app">
+
+  {#-  ── 侧边导航：品牌 / 分组导航 / 引擎状态。纯服务端渲染，导航是真实链接。  ──  -#}
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('pages.stats') }}" aria-label="PlateLens 首页">
+      <span class="brand-text">
+        <strong>PlateLens</strong>
+        <span class="brand-sub">ANPR · LOCAL</span>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="主导航">
+      {% for group in nav_groups %}
+      {% set items = group["items"] | rejectattr("admin") | list if not is_admin else group["items"] %}
+      {% if items %}
+      <div class="nav-group">
+        <span class="nav-label">{{ group.label }}</span>
+        {% for item in group["items"] %}
+        {% if is_admin or not item.admin %}
+        <a class="nav-item{% if item.key == active_page %} active{% endif %}"
+           href="{{ item.href }}"
+           {% if item.key == active_page %}aria-current="page"{% endif %}>
+          {{ nav_icon(item.key) }}
+          <span class="nav-text">{{ item.title }}</span>
+        </a>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-foot">
+      {#- 当前账号：多用户 SaaS 下每个账号拥有独立历史 / 统计 / 设置 -#}
+      {% if user %}
+      <a class="user-chip" href="{{ url_for('pages.personal') }}" title="个人中心">
+        <span class="user-avatar" aria-hidden="true">{{ (user.name or user.username)[:1] | upper }}</span>
+        <span class="user-info">
+          <b>{{ user.name or user.username }}</b>
+          <span class="user-role">{{ '管理员' if is_admin else '普通成员' }} · 个人中心</span>
+        </span>
+      </a>
+      <form method="post" action="{{ url_for('pages.logout') }}" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="logout-btn">退出登录</button>
+      </form>
+      {% endif %}
+      <div class="engine-chip{% if not site.weights_ready %} is-error{% elif not site.engine_loaded %} is-warn{% endif %}" id="engine-chip"
+           data-warming="{{ 'true' if site.engine_warming else 'false' }}"
+           title="{% if not site.weights_ready %}权重缺失，请先训练{% elif site.engine_loaded %}推理引擎已加载{% elif site.engine_warming %}引擎预热中：启动后自动加载，约数秒{% else %}引擎待加载：首次识别时初始化，约数秒{% endif %}">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="engine-chip-text">
+          {%- if not site.weights_ready -%}权重缺失
+          {%- elif site.engine_loaded -%}引擎就绪
+          {%- elif site.engine_warming -%}引擎预热中
+          {%- else -%}引擎待加载
+          {%- endif -%}
+        </span>
+      </div>
+      <div class="sidebar-meta">
+        <span>本地部署</span>
+        <span class="mono">v{{ site.version }}</span>
+      </div>
+    </div>
+  </aside>
+
+  {#-  ── 主区：页头（编号 / 分组 / 标题 / 状态徽章） + 页面内容 + 页脚  ──  -#}
+  <main class="main" id="main-content">
+    <header class="page-head">
+      <div class="page-head-inner">
+        <div class="page-id">
+          <span class="page-crumb">{{ meta.group }}</span>
+          <h1>{{ meta.title }}</h1>
+          <p class="page-sub">{{ meta.sub }}</p>
+        </div>
+        <div class="page-badges">
+          <span class="badge" title="当前检测置信度阈值，可在「模型与设置」调整">
+            <span>阈值</span><b class="mono" id="conf-pill">{{ "%.2f"|format(site.conf_threshold) }}</b>
+          </span>
+          <span class="badge{% if site.engine_loaded %} ok{% endif %}" id="engine-badge" title="推理引擎与设备状态">
+            <span>引擎</span><b id="engine-badge-text">{% if site.engine_loaded %}在线{% else %}待加载{% endif %}</b>
+          </span>
+          <button class="theme-toggle" type="button" id="theme-toggle"
+                  aria-pressed="false" aria-label="切换到深色模式" title="切换到深色模式">
+            <span class="icon moon">{{ ui_icon('moon') }}</span>
+            <span class="icon sun">{{ ui_icon('sun') }}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+      {% block content %}{% endblock %}
+
+      <footer class="page-foot">
+        <span>PlateLens · 本地部署的车牌检测与识别</span>
+        <span class="mono">v{{ site.version }}</span>
+      </footer>
+    </div>
+  </main>
+</div>
+
+{#- 全局通知区与确认弹窗，由 core.js 管理 -#}
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="dialog-title">
+  <h3 id="dialog-title">确认操作</h3>
+  <p id="dialog-text"></p>
+  <div class="dialog-actions">
+    <button class="btn ghost" id="dialog-cancel" type="button">取消</button>
+    <button class="btn danger" id="dialog-ok" type="button">确定</button>
+  </div>
+</dialog>
+
+<script src="{{ url_for('static', filename='js/core.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

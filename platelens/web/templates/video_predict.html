@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>上传视频</h2></div>
+    <span class="hint">按关键帧抽样，同一车牌号只保留一条汇总</span>
+  </div>
+  <div class="card-body">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button"
+         aria-describedby="dz-help" aria-label="选择或拖入视频文件">
+      <div class="dz-corners" aria-hidden="true"></div>
+      {{ ui_icon('upload') }}
+      <div class="dz-title">拖入视频，或 <b>点击选择</b></div>
+      <div class="dz-sub" id="dz-help">支持 MP4 / AVI / MOV / MKV / WEBM</div>
+      <div class="dz-tags">
+        <span class="tag">关键帧抽样</span>
+        <span class="tag">按车牌去重</span>
+      </div>
+      <input type="file" id="file-input" class="hidden" accept="video/*">
+    </div>
+
+    <div class="video-preview" id="preview" hidden>
+      <video id="preview-video" controls preload="metadata"></video>
+      <span class="video-preview-name mono" id="preview-name"></span>
+    </div>
+
+    <div class="form-grid" style="margin-top:14px">
+      <div class="field">
+        <label for="step-input">抽样步长（每隔 N 帧取一帧）</label>
+        <input class="input mono" id="step-input" type="number" min="1" max="60"
+               value="{{ values.video_step }}">
+      </div>
+      <div class="field">
+        <label for="frames-input">最多分析帧数</label>
+        <input class="input mono" id="frames-input" type="number" min="4" max="60"
+               value="{{ values.video_max_frames }}">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" type="button" id="run-btn" disabled>开始分析</button>
+      <button class="btn ghost" type="button" id="reset-btn">{{ ui_icon('refresh') }}清空</button>
+      <span class="hint" id="file-summary" role="status">尚未选择视频</span>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="result-card" style="margin-top:16px" hidden>
+  <div class="card-head">
+    <div class="ch-title"><h2>分析结果</h2></div>
+    <span class="hint" id="result-meta" role="status"></span>
+  </div>
+  <div class="card-body" id="result-body"></div>
+</section>
+
+<section class="card" id="empty-card" style="margin-top:16px">
+  <div class="card-body">
+    <div class="empty">
+      {{ ui_icon('video') }}
+      <b>分析结果会出现在这里</b>
+      <p>上传一段行车记录视频，系统会按步长抽取关键帧识别车牌，并按车牌号去重汇总。</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/video-predict.js') }}" defer></script>
+{% endblock %}

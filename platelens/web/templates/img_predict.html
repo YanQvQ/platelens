@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  图片预测：单张与批量是同一份能力的两种输入规模。
+     用模式切换而不是两个页面，避免同一套上传/结果 UI 重复两遍。  -#}
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>选择输入</h2></div>
+    <div class="seg" role="tablist" aria-label="识别模式">
+      <button type="button" role="tab" id="tab-single" aria-selected="true" aria-controls="panel-single" class="cur">单张识别</button>
+      <button type="button" role="tab" id="tab-batch" aria-selected="false" aria-controls="panel-batch">批量识别</button>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <div class="toolbar" style="margin-bottom:12px">
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px">
+        <label for="conf-input">置信度阈值</label>
+        <input class="input mono" id="conf-input" type="number" step="0.01" min="0.05" max="0.95"
+               value="{{ '%.2f'|format(site.conf_threshold) }}" style="width:84px">
+      </div>
+      <span class="hint" id="mode-hint">单张模式便于逐步看清检测 → 矫正 → 识别；批量模式一次最多 {{ max_batch }} 张。</span>
+      <span class="hint" style="margin-left:auto">识别结果保存到 <a href="{{ url_for('pages.img_records') }}">图片记录</a></span>
+    </div>
+
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" data-max-batch="{{ max_batch }}"
+         aria-describedby="dz-help" aria-label="选择或拖入图片文件">
+      <div class="dz-corners" aria-hidden="true"></div>
+      {{ ui_icon('upload') }}
+      <div class="dz-title">拖入图片，或 <b>点击选择</b></div>
+      <div class="dz-sub" id="dz-help">支持 JPG / PNG / BMP / WEBP，单张不超过 {{ 20 }} MB</div>
+      <div class="dz-tags">
+        <span class="tag">实拍照片</span>
+        <span class="tag">蓝 / 绿 / 黄牌</span>
+        <span class="tag" id="dz-mode-tag">单张</span>
+      </div>
+      <input type="file" id="file-input" class="hidden" accept="image/*">
+    </div>
+
+    <div class="preview-grid" id="preview" aria-live="polite" hidden></div>
+
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" type="button" id="run-btn" disabled>开始识别</button>
+      <button class="btn ghost" type="button" id="reset-btn">{{ ui_icon('refresh') }}清空</button>
+      <span class="hint" id="file-summary" role="status">尚未选择文件</span>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="result-card" style="margin-top:16px" hidden>
+  <div class="card-head">
+    <div class="ch-title"><h2 id="result-title">识别结果</h2></div>
+    <span class="hint" id="result-meta" role="status"></span>
+  </div>
+  <div class="card-body" id="result-body"></div>
+</section>
+
+<section class="card" id="empty-card" style="margin-top:16px">
+  <div class="card-body">
+    <div class="empty">
+      {{ ui_icon('image') }}
+      <b>结果会出现在这里</b>
+      <p>上传一张车牌照片后，这里会依次展示检测框、矫正后的车牌条与逐字符置信度。</p>
+      <a class="btn ghost" href="{{ url_for('pages.samples') }}">先用验证集样例看看效果</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/img-predict.js') }}" defer></script>
+{% endblock %}

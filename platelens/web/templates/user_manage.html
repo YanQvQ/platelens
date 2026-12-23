@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  用户管理（仅管理员）：账号的增删改由本页独占；
+     自己的资料与密码在个人中心维护，避免两个入口写同一份数据。  -#}
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>新增账号</h2></div>
+    <span class="hint">用户名 2–24 位，密码至少 6 位</span>
+  </div>
+  <div class="card-body">
+    <form id="create-form" class="form-grid" autocomplete="off">
+      <div class="field">
+        <label for="new-username">用户名 <span class="req">*</span></label>
+        <input class="input" id="new-username" name="username" type="text" required
+               minlength="2" maxlength="24" autocomplete="username" placeholder="例如 wang_anpr">
+      </div>
+      <div class="field">
+        <label for="new-name">姓名</label>
+        <input class="input" id="new-name" name="name" type="text" autocomplete="name" placeholder="留空则与用户名一致">
+      </div>
+      <div class="field">
+        <label for="new-password">初始密码 <span class="req">*</span></label>
+        <input class="input" id="new-password" name="password" type="password" required
+               minlength="6" autocomplete="new-password" placeholder="至少 6 位">
+      </div>
+      <div class="field">
+        <label for="new-role">角色</label>
+        <select class="input" id="new-role" name="role">
+          <option value="user">普通成员</option>
+          <option value="admin">管理员</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="new-email">邮箱</label>
+        <input class="input" id="new-email" name="email" type="email" autocomplete="email" placeholder="name@example.com">
+      </div>
+      <div class="field">
+        <label for="new-tel">电话</label>
+        <input class="input" id="new-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="13800000000">
+      </div>
+      <div class="row" style="grid-column:1/-1">
+        <button class="btn primary" type="submit">{{ ui_icon('plus') }}创建账号</button>
+        <span class="hint" id="create-status" role="status"></span>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <div class="card-head">
+    <div class="ch-title"><h2>账号列表</h2></div>
+    <div class="row">
+      <div class="search">
+        {{ ui_icon('search') }}
+        <input class="input" id="user-q" type="search" placeholder="搜索用户名或姓名…" aria-label="搜索账号">
+      </div>
+      <span class="hint" id="user-count" role="status">{{ users | length }} 个账号</span>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="table-wrap">
+      <table class="data-table" id="user-table">
+        <thead>
+          <tr>
+            <th scope="col">账号</th>
+            <th scope="col">姓名</th>
+            <th scope="col">联系方式</th>
+            <th scope="col">角色</th>
+            <th scope="col">创建时间</th>
+            <th scope="col" class="ta-end">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in users %}
+          <tr data-id="{{ item.id }}" data-search="{{ (item.username ~ ' ' ~ item.name) | lower }}">
+            <td>
+              <div class="user-cell">
+                <span class="user-avatar sm" aria-hidden="true">{{ item.name[:1] | upper }}</span>
+                <b class="mono">{{ item.username }}</b>
+              </div>
+            </td>
+            <td>{{ item.name or '—' }}</td>
+            <td>
+              <div class="stack-tight">
+                <span class="mono">{{ item.email or '未填写邮箱' }}</span>
+                <span class="mono hint">{{ item.tel or '未填写电话' }}</span>
+              </div>
+            </td>
+            <td>
+              {% if item.id == user.id %}
+              <span class="tag ok">管理员 · 当前</span>
+              {% elif item.role == 'admin' %}
+              <span class="tag ok">管理员</span>
+              {% else %}
+              <span class="tag">普通成员</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ item.create_time | dt }}</td>
+            <td class="ta-end">
+              <div class="row row-end">
+                <button class="btn sm user-edit" type="button"
+                        data-id="{{ item.id }}" data-name="{{ item.name }}"
+                        data-email="{{ item.email }}" data-tel="{{ item.tel }}"
+                        data-role="{{ item.role }}">编辑</button>
+                {% if item.id == user.id %}
+                <button class="btn sm" type="button" disabled title="不能删除当前登录账号">删除</button>
+                {% else %}
+                <button class="btn sm danger user-del" type="button" data-id="{{ item.id }}">删除</button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not users %}
+    <div class="empty"><b>没有账号</b><p>用上方的表单创建第一个成员。</p></div>
+    {% endif %}
+  </div>
+</section>
+
+{#- 编辑用户：用原生 <dialog>，打开时焦点移入，关闭时回到触发的按钮 -#}
+<dialog class="dialog" id="edit-dialog" aria-labelledby="edit-title">
+  <h3 id="edit-title">编辑账号</h3>
+  <form id="edit-form" class="dialog-form">
+    <div class="field">
+      <label for="edit-name">姓名</label>
+      <input class="input" id="edit-name" name="name" type="text" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="edit-email">邮箱</label>
+      <input class="input" id="edit-email" name="email" type="email" autocomplete="email">
+    </div>
+    <div class="field">
+      <label for="edit-tel">电话</label>
+      <input class="input" id="edit-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel">
+    </div>
+    <div class="field">
+      <label for="edit-role">角色</label>
+      <select class="input" id="edit-role" name="role">
+        <option value="user">普通成员</option>
+        <option value="admin">管理员</option>
+      </select>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn ghost" type="button" id="edit-cancel">取消</button>
+      <button class="btn primary" type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/users.js') }}" defer></script>
+{% endblock %}

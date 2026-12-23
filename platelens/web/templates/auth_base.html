@@ -1,0 +1,59 @@
+{#- 认证页（登录 / 注册）共用：左边一块深墨牌面，右边只留表单。 -#}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <script>
+    /* 认证页同样跟随本地选择 / 系统偏好，避免先白后黑的闪烁。 */
+    (function () {
+      try {
+        var saved = localStorage.getItem('pl-theme');
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+  <title>{% block title %}PlateLens{% endblock %}</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+  <div class="auth-shell rise">
+
+    <aside class="auth-aside">
+      <a class="auth-wordmark" href="{{ url_for('pages.login') }}">PlateLens</a>
+
+      <div class="auth-pitch">
+        <h2>一帧进，<br>一行字符出。</h2>
+        <p>检测、透视矫正、逐字符识别，<br>全部在这台机器上完成。</p>
+      </div>
+
+      <figure class="auth-specimen">
+        <span class="specimen-label">牌面样本</span>
+        <span class="specimen-plate">京A88888</span>
+        <figcaption class="specimen-read">
+          <span>检测 <b class="mono">0.97</b></span>
+          <span>矫正 <b class="mono">6.2°</b></span>
+          <span>识别 <b class="mono">7/7</b></span>
+        </figcaption>
+      </figure>
+
+      <div class="auth-aside-foot">
+        <span class="auth-state"><i aria-hidden="true"></i>本地部署</span>
+        <span class="mono">v{{ site.version }}</span>
+      </div>
+    </aside>
+
+    <main class="auth-main">
+      <div class="auth-card">
+        <span class="auth-rule" aria-hidden="true"></span>
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+
+  </div>
+</body>
+</html>

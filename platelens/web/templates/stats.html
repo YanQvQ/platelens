@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  统计看板是唯一的数据首页：趋势、来源构成、置信度分布、高频车牌。
+     顶部四项覆盖「总量 / 今日 / 密度 / 质量」，不再另设一个总览页。  -#}
+<section class="metric-strip" aria-label="识别概览指标">
+  <div class="metric"><span>累计识别</span><b>{{ stats.total_records }}</b><small>今日新增 {{ stats.today_records }} 条</small></div>
+  <div class="metric"><span>车牌总数</span><b>{{ stats.total_plates }}</b><small>平均每图 {{ "%.1f"|format(summary.plates_per_record) }} 块</small></div>
+  <div class="metric">
+    <span>主要来源</span>
+    {% if summary.top_source %}
+    <b class="metric-text">{{ summary.top_source.label }}</b>
+    <small>占全部记录 {{ summary.top_source.share }}%</small>
+    {% else %}
+    <b class="metric-text is-empty">暂无</b>
+    <small>还没有识别记录</small>
+    {% endif %}
+  </div>
+  <div class="metric{% if summary.accuracy is none %} is-empty{% endif %}">
+    <span>复核准确率</span>
+    {% if summary.accuracy is not none %}
+    <b>{{ summary.accuracy | conf }}</b>
+    <small>{{ stats.judged }} 张已标注真值的结果</small>
+    {% else %}
+    <b class="metric-text is-empty">待标注</b>
+    <small>在「验证集评测」标注真值后自动统计</small>
+    {% endif %}
+  </div>
+</section>
+
+<div class="command-bar" style="margin-top:16px">
+  <span class="label">快速开始</span>
+  <div class="row">
+    <a class="btn primary" href="{{ url_for('pages.img_predict') }}">{{ ui_icon('image') }}图片识别</a>
+    <a class="btn quiet" href="{{ url_for('pages.video_predict') }}">{{ ui_icon('video') }}视频分析</a>
+    <a class="btn quiet" href="{{ url_for('pages.camera_predict') }}">{{ ui_icon('camera') }}摄像头</a>
+    <a class="btn quiet" href="{{ url_for('pages.img_records') }}">{{ ui_icon('inbox') }}查看记录</a>
+  </div>
+</div>
+
+<div class="grid-2 equal wide-left" style="margin-top:16px">
+  <section class="card chart-card">
+    <div class="card-head">
+      <div class="ch-title"><h2>近 14 天识别量</h2></div>
+      <span class="hint">单位：条</span>
+    </div>
+    <div class="card-body">
+      {% if has_data %}
+      <div class="trend" role="img"
+           aria-label="近 14 天识别量趋势：{% for day in daily %}{{ day.date }} {{ day.count }} 条{% if not loop.last %}，{% endif %}{% endfor %}">
+        {% for day in daily %}
+        <div class="trend-col" title="{{ day.date }} · {{ day.count }} 条">
+          <span class="trend-val mono">{{ day.count if day.count else '' }}</span>
+          {% if day.count %}<i style="height:{{ day.pct }}%"></i>{% else %}<i class="is-zero" aria-hidden="true"></i>{% endif %}
+          <em>{{ day.date[8:] }}</em>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><b>还没有数据</b><p>完成第一次识别后，这里会显示近 14 天的趋势。</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="ch-title"><h2>最近识别</h2></div>
+      <a class="hint" href="{{ url_for('pages.img_records') }}">查看全部 →</a>
+    </div>
+    <div class="card-body">
+      {% if recent %}
+      <div class="recent-list">
+        {% for row in recent %}
+        <a class="recent-row" href="{{ row.records_href }}#rec-{{ row.id }}">
+          {% if row.thumb_url or row.input_url %}
+          <img class="recent-thumb" src="{{ row.thumb_url or row.input_url }}" alt="" loading="lazy">
+          {% else %}
+          <span class="recent-thumb is-empty" aria-hidden="true"></span>
+          {% endif %}
+          <span class="recent-main">
+            <b class="mono{% if not row.plate %} plain{% endif %}">{{ row.plate or '未检出车牌' }}</b>
+            <span class="hint">{{ row.source_label }} · {{ row.time | dt }}</span>
+          </span>
+          {% if row.plate_type_label and row.texts %}
+          <span class="tag type-{{ row.plate_type }}">{{ row.plate_type_label }}</span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><b>还没有识别记录</b><p>上传一张图片，最近的结果会出现在这里。</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="grid-2 equal" style="margin-top:16px">
+  <section class="card chart-card">
+    <div class="card-head">
+      <div class="ch-title"><h2>来源构成</h2></div>
+      <span class="hint">按记录条数</span>
+    </div>
+    <div class="card-body">
+      {% if sources %}
+      <div class="bar-chart">
+        {% for row in sources %}
+        <div class="hbar-row">
+          <span class="hbar-label">{{ row.label }}</span>
+          <span class="hbar-track">{% if row.count %}<i style="width:{{ row.pct }}%"></i>{% endif %}</span>
+          <span class="hbar-val mono">{{ row.count }}</span>
+          <span class="hbar-share mono">{{ row.share }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><b>暂无来源分布</b></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card chart-card">
+    <div class="card-head">
+      <div class="ch-title"><h2>识别置信度分布</h2></div>
+      <span class="hint">按最高识别置信度分档</span>
+    </div>
+    <div class="card-body">
+      <div class="bar-chart">
+        {% for row in conf_rows %}
+        <div class="hbar-row">
+          <span class="hbar-label mono">{{ row.label }}</span>
+          <span class="hbar-track">{% if row.count %}<i style="width:{{ row.pct }}%"></i>{% endif %}</span>
+          <span class="hbar-val mono">{{ row.count }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin-top:8px">低置信度占比偏高时，可以在
+        <a href="{{ url_for('pages.settings') }}">系统设置</a> 调整阈值，或补充训练数据。</p>
+    </div>
+  </section>
+</div>
+
+<div class="grid-2 equal" style="margin-top:16px">
+  <section class="card chart-card">
+    <div class="card-head">
+      <div class="ch-title"><h2>车牌类型构成</h2></div>
+      <span class="hint">按记录条数</span>
+    </div>
+    <div class="card-body">
+      {% if stats.total_plates %}
+      <div class="bar-chart">
+        {% for row in type_rows %}
+        <div class="hbar-row">
+          <span class="hbar-label"><span class="tag type-{{ row.key }}">{{ row.label }}</span></span>
+          <span class="hbar-track">{% if row.count %}<i style="width:{{ row.pct }}%"></i>{% endif %}</span>
+          <span class="hbar-val mono">{{ row.count }}</span>
+          <span class="hbar-share mono">{{ row.share }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="hint" style="margin-top:8px">类型由车牌底色判定，8 位车牌号一律计为新能源。</p>
+      {% else %}
+      <div class="empty"><b>暂无类型数据</b><p>完成识别后，这里会按燃油 / 新能源拆分。</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="ch-title"><h2>高频车牌</h2></div>
+      <span class="hint">按出现次数</span>
+    </div>
+    <div class="card-body">
+      {% if top_plates %}
+      <div>
+        {% for plate in top_plates %}
+        <div class="rank-row">
+          <span class="rank-no mono">{{ "%02d" | format(loop.index) }}</span>
+          <span class="rank-text">{{ plate.text }}</span>
+          <span class="rank-count">{{ plate.count }} 次</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><b>还没有车牌数据</b><p>识别出车牌后，高频榜单会在这里生成。</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="card" style="margin-top:16px">
+  <div class="card-head">
+    <div class="ch-title"><h2>模型指标</h2></div>
+    <span class="hint">来源：验证集评测结果</span>
+  </div>
+  <div class="card-body">
+    <div class="model-readouts">
+      <div>
+        <span>检测召回 <i class="mono">IoU .5</i></span>
+        <b class="mono">{{ "%.1f"|format((evaluation.get('det_recall_iou50', 0) or 0) * 100) }}%</b>
+      </div>
+      <div>
+        <span>车牌整串准确率</span>
+        <b class="mono">{{ "%.1f"|format((evaluation.get('plate_exact_acc', 0) or 0) * 100) }}%</b>
+      </div>
+      <div>
+        <span>字符准确率</span>
+        <b class="mono">{{ "%.1f"|format((evaluation.get('char_acc', 0) or 0) * 100) }}%</b>
+      </div>
+      <div>
+        <span>平均单图耗时</span>
+        <b class="mono">{{ evaluation.get('avg_ms', 0) | ms }}</b>
+      </div>
+      <div>
+        <span>人工复核</span>
+        <b class="mono">{{ stats.accuracy | conf if stats.accuracy is not none else '—' }}</b>
+        <small>{{ stats.judged }} 张已标注</small>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:16px">完整榜单与逐张对比在
+      <a href="{{ url_for('pages.samples') }}">验证集评测</a> 页。</p>
+  </div>
+</section>
+{% endblock %}

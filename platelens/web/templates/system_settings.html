@@ -1,0 +1,458 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  系统设置按二级菜单分区：识别参数、视频与批量、模型权重、数据集、管理员（仅管理员）、关于。
+     个人参数对所有账号生效；数据集开关与配额只由管理员维护。职责不重叠，不重复渲染同一控件。  -#}
+{% set tab = active_tab %}
+{% set tab_items = [('identify', '识别参数'), ('video', '视频与批量'), ('models', '模型权重'),
+                    ('dataset', '数据集'), ('admin', '管理员'), ('about', '关于')] %}
+<nav class="subtabs" role="tablist" aria-label="系统设置分区">
+  {% for key, label in tab_items %}
+  {% if key != 'admin' or is_admin %}
+  <button class="subtab" type="button" role="tab" id="tab-{{ key }}" aria-controls="panel-{{ key }}"
+          aria-selected="{{ 'true' if tab == key else 'false' }}"
+          tabindex="{{ '0' if tab == key else '-1' }}" data-tab="{{ key }}">{{ label }}</button>
+  {% endif %}
+  {% endfor %}
+</nav>
+
+<div class="subtab-panel" role="tabpanel" id="panel-identify" aria-labelledby="tab-identify"
+     data-panel="identify"{% if tab != 'identify' %} hidden{% endif %}>
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>检测与识别</h2></div>
+    <span class="hint">仅对当前账号生效</span>
+  </div>
+  <div class="card-body">
+    <form id="settings-form" method="post" action="{{ url_for('pages.settings_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="field">
+        <label for="conf_threshold">置信度阈值 <span class="mono" id="conf-val">{{ "%.2f"|format(values.conf_threshold) }}</span></label>
+        <input class="range" id="conf_threshold" name="conf_threshold" type="range"
+               min="0.05" max="0.95" step="0.01" value="{{ "%.2f"|format(values.conf_threshold) }}"
+               aria-describedby="conf-help">
+        <span class="hint" id="conf-help">越高越严格：误检减少但可能漏掉模糊车牌；越低越宽松但误检增多。</span>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="det_imgsz">检测分辨率</label>
+          <select class="select" id="det_imgsz" name="det_imgsz">
+            {% for size in [320, 480, 640, 800, 960, 1280] %}
+            <option value="{{ size }}" {% if values.det_imgsz == size %}selected{% endif %}>{{ size }} px</option>
+            {% endfor %}
+          </select>
+          <span class="hint">越大越容易检出小车牌，耗时也越高；640 为默认平衡点。</span>
+        </div>
+        <div class="field">
+          <label for="max_plates">单图最多车牌数</label>
+          <input class="input mono" id="max_plates" name="max_plates" type="number" min="1" max="{{ limits.max_plates }}"
+                 value="{{ values.max_plates }}" required>
+          <span class="hint">1–{{ limits.max_plates }}；超出数量的检测结果会被丢弃，全站上限由管理员设定。</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="pad_ratio">裁剪外扩比例 <span class="mono" id="pad-val">{{ "%.2f"|format(values.pad_ratio) }}</span></label>
+        <input class="range" id="pad_ratio" name="pad_ratio" type="range"
+               min="0.05" max="0.40" step="0.01" value="{{ "%.2f"|format(values.pad_ratio) }}"
+               aria-describedby="pad-help">
+        <span class="hint" id="pad-help">检测框外扩后再按牌底颜色收紧。调大可救回被截断的末位字符，但可能带入相邻车牌。</span>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <b id="auto_deskew-label">自动校正倾斜 / 斜拍车牌</b>
+          <span class="hint" id="auto_deskew-help">优先按牌底四角做透视校正，失败时退回倾角旋转；关闭后直接用矩形裁剪。</span>
+        </div>
+        <input class="switch" type="checkbox" name="auto_deskew" id="auto_deskew"
+               aria-labelledby="auto_deskew-label" aria-describedby="auto_deskew-help"
+               {% if values.auto_deskew %}checked{% endif %}>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <b id="draw_conf-label">标注图显示置信度</b>
+          <span class="hint" id="draw_conf-help">关闭后标注框只显示车牌号，画面更干净。</span>
+        </div>
+        <input class="switch" type="checkbox" name="draw_conf" id="draw_conf"
+               aria-labelledby="draw_conf-label" aria-describedby="draw_conf-help"
+               {% if values.draw_conf %}checked{% endif %}>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <b id="save_history-label">保存识别历史</b>
+          <span class="hint" id="save_history-help">关闭后识别仍可用，但不会写入记录与统计</span>
+        </div>
+        <input class="switch" type="checkbox" name="save_history" id="save_history"
+               aria-labelledby="save_history-label" aria-describedby="save_history-help"
+               {% if values.save_history %}checked{% endif %}>
+      </div>
+
+      <div class="row" style="margin-top:18px">
+        <button class="btn primary" type="submit" name="tab" value="identify">{{ ui_icon('check') }}保存设置</button>
+        {% if saved %}<span class="tag ok" role="status">已保存并立即生效</span>{% endif %}
+      </div>
+    </form>
+  </div>
+</section>
+</div>
+
+<div class="subtab-panel" role="tabpanel" id="panel-video" aria-labelledby="tab-video"
+     data-panel="video"{% if tab != 'video' %} hidden{% endif %}>
+<section class="card">
+    <div class="card-head">
+      <div class="ch-title"><h2>视频与批量</h2></div>
+      <span class="hint">保存后立即生效</span>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="video_step">视频抽样步长</label>
+          <input class="input mono" id="video_step" name="video_step" type="number" min="1" max="120"
+                 form="settings-form" value="{{ values.video_step }}" required>
+          <span class="hint">每隔 N 帧取一帧识别</span>
+        </div>
+        <div class="field">
+          <label for="video_max_frames">单视频最多分析帧数</label>
+          <input class="input mono" id="video_max_frames" name="video_max_frames" type="number" min="4" max="{{ limits.video_max_frames }}"
+                 form="settings-form" value="{{ values.video_max_frames }}" required>
+          <span class="hint">4–{{ limits.video_max_frames }} 帧；越大越全，耗时线性增加</span>
+        </div>
+        <div class="field">
+          <label for="batch_max_files">批量识别单次上限</label>
+          <input class="input mono" id="batch_max_files" name="batch_max_files" type="number" min="4" max="{{ limits.batch_max_files }}"
+                 form="settings-form" value="{{ values.batch_max_files }}" required>
+          <span class="hint">4–{{ limits.batch_max_files }} 张；全站上限由管理员设定</span>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="btn ghost" type="submit" form="settings-form" name="tab" value="video">保存视频与批量设置</button>
+      </div>
+    </div>
+</section>
+</div>
+
+<div class="subtab-panel" role="tabpanel" id="panel-models" aria-labelledby="tab-models"
+     data-panel="models"{% if tab != 'models' %} hidden{% endif %}>
+<section class="card">
+    <div class="card-head">
+      <div class="ch-title"><h2>模型权重</h2></div>
+      <span class="hint" id="model-count" role="status">{{ models | length }} 个文件</span>
+    </div>
+    <div class="card-body">
+      <div id="model-list" class="model-list">
+        {% for item in models %}
+        <div class="model-row" data-name="{{ item.name }}">
+          <span class="model-dot on"></span>
+          <div class="model-main">
+            <b class="mono">{{ item.name }}</b>
+            <span class="hint">{{ item.size_mb }} MB · {{ item.updated_at | dt }}</span>
+          </div>
+          {% if item.is_default %}
+          <span class="tag ok">预置</span>
+          {% else %}
+          <span class="tag">自定义</span>
+          {% if is_admin %}
+          <button class="btn sm danger model-del" type="button" data-name="{{ item.name }}">删除</button>
+          {% endif %}
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="empty"><b>没有找到权重文件</b><p>把训练好的 .pt 放到 models/ 目录，或先运行训练脚本。</p></div>
+        {% endfor %}
+      </div>
+
+      {% if is_admin %}
+      <div class="row" style="margin-top:14px">
+        <input type="file" id="model-file" class="hidden" accept=".pt">
+        <button class="btn ghost" type="button" id="upload-model-btn">{{ ui_icon('upload') }}上传权重</button>
+        <span class="hint">仅 .pt 文件；预置模型不可删除</span>
+      </div>
+      {% else %}
+      <p class="hint" style="margin-top:14px">只有管理员可以上传或删除模型文件；识别会使用当前就绪的权重。</p>
+      {% endif %}
+    </div>
+</section>
+</div>
+
+<div class="subtab-panel" role="tabpanel" id="panel-dataset" aria-labelledby="tab-dataset"
+     data-panel="dataset"{% if tab != 'dataset' %} hidden{% endif %}>
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>数据集与验证集</h2></div>
+    <span class="tag {{ 'ok' if dataset_enabled else '' }}">{{ '已开启' if dataset_enabled else '未开启' }}</span>
+  </div>
+  <div class="card-body">
+    {% set roots = dataset.get('raw_roots') or ([dataset.get('raw_root')] if dataset.get('raw_root') else []) %}
+    {% if not dataset_enabled %}
+    <div class="empty">
+      {{ ui_icon('inbox') }}
+      <b>数据集功能未开启</b>
+      <p>识别本身不依赖数据集，模型权重就绪即可使用。数据集摘要与验证集评测需要本地数据支撑，因此默认关闭。</p>
+      <p class="hint" style="margin-top:6px">
+        {%- if is_admin -%}
+          在下方「管理员设置」中开启后，这里会显示摘要与数据准备步骤。
+        {%- else -%}
+          如需使用验证集评测，请联系管理员在系统设置中开启。
+        {%- endif -%}
+      </p>
+    </div>
+    {% elif not dataset %}
+    <div class="dataset-prep">
+      <p><b>还没有数据集摘要。</b>本仓库不内置数据集，识别只需要 <span class="mono">models/</span> 下的权重；要使用摘要与验证集评测，请先在本地准备数据：</p>
+      <ol class="steps">
+        <li><span>把原始图片与标注放到 <code>data/raw/&lt;数据集名&gt;/</code></span></li>
+        <li><span>运行 <code>python scripts/cli.py prepare</code></span></li>
+        <li><span>刷新本页，查看训练 / 验证样本与字符集统计</span></li>
+      </ol>
+      <p class="hint">验证集评测还需要 <code>data/detect/images/val/</code> 与 <code>val_annotations.json</code> 存在；生成后「验证集评测」入口会自动恢复。</p>
+    </div>
+    {% else %}
+    <div class="form-grid">
+      <table class="kv-table">
+        <tbody>
+          <tr>
+            <td>数据根目录</td>
+            <td class="mono ellipsis" title="{{ roots | join(' / ') }}">
+              {%- if roots -%}
+                {{ roots[0] }}{% if roots | length > 1 %} 等 {{ roots | length }} 个目录{% endif %}
+              {%- else -%}未记录{%- endif -%}
+            </td>
+          </tr>
+          <tr><td>训练集</td><td class="mono">{{ dataset.get('train', 0) }} 张</td></tr>
+          <tr><td>验证集</td><td class="mono">{{ dataset.get('val', 0) }} 张</td></tr>
+          <tr><td>跳过样本</td><td class="mono">{{ dataset.get('skipped', 0) }} 张</td></tr>
+        </tbody>
+      </table>
+      <table class="kv-table">
+        <tbody>
+          <tr><td>字符集</td><td class="mono">{{ dataset.get('charset_size', 0) }} 个字符</td></tr>
+          <tr>
+            <td>车牌长度</td>
+            <td class="mono">
+              {%- for length, count in dataset.get('plate_len_dist', {}).items() -%}
+                {{ length }} 位 {{ count }} 张{% if not loop.last %} · {% endif %}
+              {%- else -%}—{%- endfor -%}
+            </td>
+          </tr>
+          <tr><td>省份覆盖</td><td class="mono">{{ (dataset.get('province_covered') or []) | length }} / 31</td></tr>
+          <tr><td>验证集真值</td><td class="mono">{{ dataset.get('val_annotations', 0) }} 条</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint" style="margin-top:12px">摘要来自本地数据扫描结果，数据集本身不随仓库分发；替换数据后重新运行 <code>python scripts/cli.py prepare</code> 即可更新。</p>
+    {% endif %}
+  </div>
+</section>
+</div>
+
+{% if is_admin %}
+<div class="subtab-panel" role="tabpanel" id="panel-admin" aria-labelledby="tab-admin"
+     data-panel="admin"{% if tab != 'admin' %} hidden{% endif %}>
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>管理员设置</h2></div>
+    <span class="tag accent">仅管理员</span>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('pages.settings_admin_save') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="tab" value="admin">
+
+      <div class="admin-section">
+        <div class="switch-row" style="margin-top:0;border-top:0;padding-top:0">
+          <div>
+            <b id="dataset-enabled-label">启用数据集功能</b>
+            <span class="hint" id="dataset-enabled-help">切换后立即保存并刷新导航；关闭时全站隐藏「分析验证」，数据集摘要与验证集评测接口一并停用，开启后仍需本地准备数据。</span>
+          </div>
+          <input class="switch" type="checkbox" name="dataset_enabled" id="dataset_enabled"
+                 aria-labelledby="dataset-enabled-label" aria-describedby="dataset-enabled-help"
+                 {% if admin.dataset_enabled %}checked{% endif %}>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <h3>普通账号参数上限</h3>
+        <p class="hint">账号保存的个人设置不会超过这里的上限；已保存的更大值会在读取时被即时收紧，无需逐个改密。</p>
+        <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="field">
+            <label for="cap_max_plates">单图车牌数上限</label>
+            <input class="input mono" id="cap_max_plates" name="cap_max_plates" type="number" min="1" max="20"
+                   value="{{ admin.cap_max_plates }}" required>
+            <span class="hint">1–20</span>
+          </div>
+          <div class="field">
+            <label for="cap_batch_max_files">批量图片上限</label>
+            <input class="input mono" id="cap_batch_max_files" name="cap_batch_max_files" type="number" min="4" max="48"
+                   value="{{ admin.cap_batch_max_files }}" required>
+            <span class="hint">4–48 张</span>
+          </div>
+          <div class="field">
+            <label for="cap_video_max_frames">视频帧数上限</label>
+            <input class="input mono" id="cap_video_max_frames" name="cap_video_max_frames" type="number" min="4" max="60"
+                   value="{{ admin.cap_video_max_frames }}" required>
+            <span class="hint">4–60 帧</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" type="submit">{{ ui_icon('check') }}保存管理员设置</button>
+        {% if admin_saved %}<span class="tag ok" role="status">已保存并立即生效</span>{% endif %}
+      </div>
+    </form>
+
+    <div class="admin-section">
+      <h3>全站默认参数</h3>
+      <p class="hint">新注册账号与从未保存过个人设置的账号使用这些默认值；已经保存过个人设置的账号不受影响。修改后点「保存全站默认参数」。</p>
+      <form method="post" action="{{ url_for('pages.settings_admin_defaults') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="tab" value="admin">
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="def_conf_threshold">置信度阈值</label>
+            <input class="input mono" id="def_conf_threshold" name="conf_threshold" type="number"
+                   min="0.05" max="0.95" step="0.01" value="{{ '%.2f'|format(defaults.conf_threshold) }}">
+          </div>
+          <div class="field">
+            <label for="def_det_imgsz">检测分辨率</label>
+            <select class="select" id="def_det_imgsz" name="det_imgsz">
+              {% for size in [320, 480, 640, 800, 960, 1280] %}
+              <option value="{{ size }}" {% if defaults.det_imgsz == size %}selected{% endif %}>{{ size }} px</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="def_max_plates">单图车牌上限</label>
+            <input class="input mono" id="def_max_plates" name="max_plates" type="number"
+                   min="1" max="20" value="{{ defaults.max_plates }}">
+          </div>
+          <div class="field">
+            <label for="def_pad_ratio">裁剪外扩</label>
+            <input class="input mono" id="def_pad_ratio" name="pad_ratio" type="number"
+                   min="0.05" max="0.40" step="0.01" value="{{ '%.2f'|format(defaults.pad_ratio) }}">
+          </div>
+          <div class="field">
+            <label for="def_batch_max_files">批量单次上限</label>
+            <input class="input mono" id="def_batch_max_files" name="batch_max_files" type="number"
+                   min="4" max="48" value="{{ defaults.batch_max_files }}">
+          </div>
+          <div class="field">
+            <label for="def_video_step">视频抽样步长</label>
+            <input class="input mono" id="def_video_step" name="video_step" type="number"
+                   min="1" max="120" value="{{ defaults.video_step }}">
+          </div>
+          <div class="field">
+            <label for="def_video_max_frames">视频帧数上限</label>
+            <input class="input mono" id="def_video_max_frames" name="video_max_frames" type="number"
+                   min="4" max="60" value="{{ defaults.video_max_frames }}">
+          </div>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <b id="def-auto-deskew-label">自动校正倾斜 / 斜拍车牌</b>
+            <span class="hint" id="def-auto-deskew-help">按牌底四角透视校正，失败时退回倾角旋转。</span>
+          </div>
+          <input class="switch" type="checkbox" name="auto_deskew" id="def_auto_deskew"
+                 aria-labelledby="def-auto-deskew-label" aria-describedby="def-auto-deskew-help"
+                 {% if defaults.auto_deskew %}checked{% endif %}>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <b id="def-draw-conf-label">标注图显示置信度</b>
+            <span class="hint" id="def-draw-conf-help">关闭后标注框只显示车牌号。</span>
+          </div>
+          <input class="switch" type="checkbox" name="draw_conf" id="def_draw_conf"
+                 aria-labelledby="def-draw-conf-label" aria-describedby="def-draw-conf-help"
+                 {% if defaults.draw_conf %}checked{% endif %}>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <b id="def-save-history-label">保存识别历史</b>
+            <span class="hint" id="def-save-history-help">关闭后识别仍可用，但不写入记录与统计。</span>
+          </div>
+          <input class="switch" type="checkbox" name="save_history" id="def_save_history"
+                 aria-labelledby="def-save-history-label" aria-describedby="def-save-history-help"
+                 {% if defaults.save_history %}checked{% endif %}>
+        </div>
+
+        <div class="row" style="margin-top:16px">
+          <button class="btn primary" type="submit" name="action" value="save">{{ ui_icon('check') }}保存全站默认参数</button>
+          <button class="btn" type="submit" name="action" value="copy">将我的当前参数设为全站默认</button>
+          <button class="btn danger" type="submit" name="action" value="reset"
+                  data-confirm="恢复内置默认？全站默认参数、数据集开关与配额都会回到初始值。">恢复内置默认</button>
+          {% if defaults_action == 'saved' %}
+          <span class="tag ok" role="status">已保存全站默认参数</span>
+          {% elif defaults_action == 'copy' %}
+          <span class="tag ok" role="status">已同步为全站默认</span>
+          {% elif defaults_action == 'reset' %}
+          <span class="tag ok" role="status">已恢复内置默认</span>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+</div>
+{% endif %}
+
+<div class="subtab-panel" role="tabpanel" id="panel-about" aria-labelledby="tab-about"
+     data-panel="about"{% if tab != 'about' %} hidden{% endif %}>
+<section class="card">
+  <div class="card-head">
+    <div class="ch-title"><h2>关于 PlateLens</h2></div>
+    <span class="hint">本地部署 · 多账号数据隔离 · MIT</span>
+  </div>
+  <div class="card-body about-grid">
+    <div>
+      <p class="about-lead">PlateLens 是一个可以在本机或单台服务器上完整运行的车牌识别系统：YOLOv8 定位车牌，CRNN + CTC 识别字符；识别服务、多账号控制台、历史归档与训练评估脚本收在同一个仓库，图片始终留在本机。</p>
+      <p class="hint" style="margin-top:12px">车牌识别的模型很多，能直接交付使用的完整系统很少：往往只有推理脚本，没有账号、权限、历史与审计；训练、评估与线上推理又各用一套代码。PlateLens 把这些环节收进同一个仓库，训练产出的权重由 Web 服务直接加载。</p>
+      <p class="hint" style="margin-top:12px">一张图片会依次经过：</p>
+      <div class="about-flow" aria-label="识别流水线">
+        <span>检测</span><i>→</i><span>裁剪收紧</span><i>→</i><span>旋转 / 透视校正</span><i>→</i><span>CRNN 识别</span><i>→</i><span>规则校验</span><i>→</i><span>省份重打分</span>
+      </div>
+      <div class="about-tags">
+        <span class="tag">YOLOv8n</span>
+        <span class="tag">CRNN + CTC</span>
+        <span class="tag">Flask</span>
+        <span class="tag">SQLite</span>
+        <span class="tag">PyTorch</span>
+        <span class="tag">OpenCV</span>
+      </div>
+      <ul class="about-points">
+        <li><b>实现范围</b>：两阶段识别管线；图片、批量、视频、摄像头与 RTSP 实时流；多账号 Web 控制台（登录、角色、配额、历史、统计、审计）；<span class="mono">prepare → detect → rec → evaluate</span> 训练与评估链路。</li>
+        <li><b>适用场景</b>：课程项目、毕业设计、内部工具，以及需要私有化部署、不把图片上传到第三方的个人与小团队。</li>
+        <li><b>项目边界</b>：不内置数据集；默认单 worker 单机部署、推理串行化，不是高并发生产级 ANPR；账号与审计保存在同一个 SQLite 文件。</li>
+      </ul>
+    </div>
+    <table class="kv-table">
+      <tbody>
+        <tr><td>系统版本</td><td class="mono">v{{ site.version }}</td></tr>
+        <tr><td>检测模型</td><td class="mono">YOLOv8n</td></tr>
+        <tr><td>识别模型</td><td class="mono">CRNN + CTC · 64×192</td></tr>
+        <tr><td>字符集</td><td class="mono">65 字符 / 66 类（31 省 + 24 字母 + 10 数字）</td></tr>
+        <tr><td>权重状态</td><td>{{ '已就绪' if site.weights_ready else '缺失' }}</td></tr>
+        <tr><td>引擎状态</td><td>{% if site.engine_loaded %}已加载{% elif site.engine_warming %}后台预热中{% else %}首次识别时加载{% endif %}</td></tr>
+        <tr><td>数据集功能</td><td>{{ '已开启' if dataset_enabled else '未开启' }}</td></tr>
+        <tr><td>账号体系</td><td>本地多账号 · 首个注册为管理员</td></tr>
+        <tr><td>数据存储</td><td class="mono">outputs/platelens.db</td></tr>
+        <tr><td>许可</td><td>MIT</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+{% endblock %}

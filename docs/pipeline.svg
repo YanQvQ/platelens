@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="PlateLens 识别流程：检测、裁剪、校正、序列识别、规则后处理">
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="360" rx="16" fill="#0B0E14"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="15.25" fill="none" stroke="#1E2735"/>
+
+  <!-- 标题 -->
+  <text x="40" y="52" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="24" font-weight="600" fill="#E8EFF9">识别流水线</text>
+  <text x="176" y="51" font-family="'JetBrains Mono','Consolas',monospace" font-size="11" letter-spacing="2.6" fill="#5F7288">PIPELINE / SINGLE IMAGE</text>
+  <text x="40" y="79" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="12.5" fill="#93A2B7">检测 → 裁剪收紧 → 透视校正 → 序列识别 → 规则后处理，全流程本机完成</text>
+
+  <!-- 01 输入图像 -->
+  <g>
+    <rect x="34" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="34" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="50" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">01</text>
+    <g stroke="#38BDF8" stroke-width="1.5" fill="none">
+      <rect x="159" y="118" width="22" height="17" rx="2"/>
+      <path d="M159 130 L166 123 L171 127 L176 124 L181 129"/>
+    </g>
+    <text x="50" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">输入图像</text>
+    <text x="50" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">单张 · 批量 · 视频帧</text>
+    <text x="50" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">BGR ndarray</text>
+    <text x="50" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">任意分辨率</text>
+  </g>
+
+  <path d="M203 197 H221" stroke="#2C3A4D" stroke-width="2"/>
+  <path d="M216 191 L222 197 L216 203" stroke="#38BDF8" stroke-width="1.6" fill="none" opacity=".75"/>
+
+  <!-- 02 检测 -->
+  <g>
+    <rect x="228" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="228" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="244" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">02</text>
+    <g stroke="#38BDF8" stroke-width="1.5" fill="none">
+      <path d="M354 120 H358 V124 M376 120 H372 V124 M354 134 H358 V130 M376 134 H372 V130"/>
+      <rect x="362" y="123" width="10" height="8" rx="1" stroke-dasharray="2 2"/>
+    </g>
+    <text x="244" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">YOLOv8n 检测</text>
+    <text x="244" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">conf 0.35 · imgsz 640</text>
+    <text x="244" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">单类 plate · xyxy 框</text>
+    <text x="244" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">≈ 12 ms</text>
+  </g>
+
+  <path d="M397 197 H415" stroke="#2C3A4D" stroke-width="2"/>
+  <path d="M410 191 L416 197 L410 203" stroke="#38BDF8" stroke-width="1.6" fill="none" opacity=".75"/>
+
+  <!-- 03 裁剪 -->
+  <g>
+    <rect x="422" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="422" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="438" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">03</text>
+    <g stroke="#38BDF8" stroke-width="1.5" fill="none">
+      <path d="M549 118 V122 H553 M575 118 V122 H571 M549 136 V132 H553 M575 136 V132 H571"/>
+      <rect x="555" y="123" width="14" height="9" rx="1"/>
+    </g>
+    <text x="438" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">裁剪与外扩</text>
+    <text x="438" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">pad 0.20 外扩后收紧</text>
+    <text x="438" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">最小边过滤贴边框</text>
+    <text x="438" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">按横向位置排序</text>
+  </g>
+
+  <path d="M591 197 H609" stroke="#2C3A4D" stroke-width="2"/>
+  <path d="M604 191 L610 197 L604 203" stroke="#38BDF8" stroke-width="1.6" fill="none" opacity=".75"/>
+
+  <!-- 04 校正 -->
+  <g>
+    <rect x="616" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="616" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="632" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">04</text>
+    <g stroke="#38BDF8" stroke-width="1.5" fill="none">
+      <path d="M743 136 A10 10 0 1 1 758 127"/>
+      <path d="M758 120 V128 H750"/>
+      <rect x="749" y="128" width="11" height="7" rx="1" transform="rotate(-8 754.5 131.5)"/>
+    </g>
+    <text x="632" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">透视与校正</text>
+    <text x="632" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">四点透视 · 倾角回正</text>
+    <text x="632" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">失败回退矩形裁剪</text>
+    <text x="632" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">自动纠斜</text>
+  </g>
+
+  <path d="M785 197 H803" stroke="#2C3A4D" stroke-width="2"/>
+  <path d="M798 191 L804 197 L798 203" stroke="#38BDF8" stroke-width="1.6" fill="none" opacity=".75"/>
+
+  <!-- 05 识别 -->
+  <g>
+    <rect x="810" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="810" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="826" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">05</text>
+    <g stroke="#38BDF8" stroke-width="1.4" fill="none">
+      <rect x="935" y="120" width="7" height="5" rx="1"/>
+      <rect x="944" y="120" width="7" height="5" rx="1"/>
+      <rect x="953" y="120" width="7" height="5" rx="1"/>
+      <rect x="935" y="128" width="7" height="5" rx="1"/>
+      <rect x="944" y="128" width="7" height="5" rx="1"/>
+      <rect x="953" y="128" width="7" height="5" rx="1"/>
+    </g>
+    <text x="826" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">CRNN + CTC</text>
+    <text x="826" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">64×192 灰度输入</text>
+    <text x="826" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">65 字符 · top-k 候选</text>
+    <text x="826" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">99.7% 裁剪验证</text>
+  </g>
+
+  <path d="M979 197 H997" stroke="#2C3A4D" stroke-width="2"/>
+  <path d="M992 191 L998 197 L992 203" stroke="#38BDF8" stroke-width="1.6" fill="none" opacity=".75"/>
+
+  <!-- 06 后处理 -->
+  <g>
+    <rect x="1004" y="106" width="163" height="182" rx="10" fill="#121821" stroke="#232E3D"/>
+    <rect x="1004" y="106" width="44" height="3" rx="1.5" fill="url(#accent)"/>
+    <text x="1020" y="134" font-family="'JetBrains Mono','Consolas',monospace" font-size="10" letter-spacing="1.6" fill="#5C6E84">06</text>
+    <g stroke="#38BDF8" stroke-width="1.5" fill="none">
+      <circle cx="1142" cy="128" r="9"/>
+      <path d="M1137 128 L1141 132 L1147 124"/>
+    </g>
+    <text x="1020" y="168" font-family="'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600" fill="#E6EEF8">规则后处理</text>
+    <text x="1020" y="199" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">省份重打分 · 结构校验</text>
+    <text x="1020" y="218" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#8A9AAF">I/O → 1/0 · 全角转半角</text>
+    <text x="1020" y="256" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#38BDF8">plate · valid · 类型</text>
+  </g>
+
+  <!-- 页脚 -->
+  <circle cx="44" cy="322" r="3" fill="#38BDF8"/>
+  <text x="56" y="326" font-family="'JetBrains Mono','Consolas',monospace" font-size="11" fill="#7F8FA3">端到端 15.4 ms / 张 · RTX 4060</text>
+  <text x="1160" y="326" text-anchor="end" font-family="'JetBrains Mono','Consolas',monospace" font-size="10.5" fill="#5F7288">输出 plate · det_conf · rec_conf · chars · plate_type</text>
+</svg>

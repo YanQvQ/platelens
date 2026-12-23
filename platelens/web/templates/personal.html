@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  个人中心：只处理「我自己的」资料、密码与用量；
+     账号列表与角色分配在用户管理，识别参数在系统设置。  -#}
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div class="ch-title"><h2>我的资料</h2></div>
+      <span class="tag {{ 'ok' if is_admin else '' }}">{{ '管理员' if is_admin else '普通成员' }}</span>
+    </div>
+    <div class="card-body">
+      <div class="profile-head">
+        <span class="user-avatar lg" aria-hidden="true">{{ profile.name[:1] | upper }}</span>
+        <div>
+          <b class="profile-name">{{ profile.name or profile.username }}</b>
+          <span class="hint mono">@{{ profile.username }} · 加入于 {{ profile.created_at | dt }}</span>
+        </div>
+      </div>
+
+      <form id="profile-form" class="form-grid" style="margin-top:18px" autocomplete="on">
+        <div class="field">
+          <label for="p-name">姓名</label>
+          <input class="input" id="p-name" name="name" type="text" autocomplete="name"
+                 value="{{ profile.name or '' }}" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="p-sex">性别</label>
+          <select class="input" id="p-sex" name="sex">
+            <option value="" {% if not profile.sex %}selected{% endif %}>未设置</option>
+            <option value="male" {% if profile.sex == 'male' %}selected{% endif %}>男</option>
+            <option value="female" {% if profile.sex == 'female' %}selected{% endif %}>女</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="p-email">邮箱</label>
+          <input class="input" id="p-email" name="email" type="email" autocomplete="email"
+                 value="{{ profile.email or '' }}" placeholder="name@example.com">
+        </div>
+        <div class="field">
+          <label for="p-tel">电话</label>
+          <input class="input" id="p-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel"
+                 value="{{ profile.tel or '' }}" placeholder="13800000000">
+        </div>
+        <div class="row" style="grid-column:1/-1">
+          <button class="btn primary" type="submit">{{ ui_icon('check') }}保存资料</button>
+          <span class="hint" id="profile-status" role="status"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head">
+        <div class="ch-title"><h2>修改密码</h2></div>
+        <span class="hint">至少 6 位，修改后其他设备需重新登录</span>
+      </div>
+      <div class="card-body">
+        <form id="password-form" class="stack" autocomplete="off">
+          <div class="field">
+            <label for="cur-pwd">当前密码</label>
+            <input class="input" id="cur-pwd" name="current_password" type="password"
+                   required autocomplete="current-password">
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="new-pwd">新密码</label>
+              <input class="input" id="new-pwd" name="new_password" type="password"
+                     required minlength="6" autocomplete="new-password">
+            </div>
+            <div class="field">
+              <label for="new-pwd2">确认新密码</label>
+              <input class="input" id="new-pwd2" name="new_password2" type="password"
+                     required minlength="6" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="submit">更新密码</button>
+            <span class="hint" id="password-status" role="status"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="ch-title"><h2>我的用量</h2></div>
+        <span class="hint">仅统计本账号</span>
+      </div>
+      <div class="card-body">
+        <div class="metric-strip compact">
+          <div class="metric"><span>识别总量</span><b>{{ stats.total_records }}</b></div>
+          <div class="metric"><span>今日</span><b>{{ stats.today_records }}</b></div>
+          <div class="metric"><span>车牌数</span><b>{{ stats.total_plates }}</b></div>
+        </div>
+        <table class="kv-table" style="margin-top:12px">
+          <tbody>
+            <tr><td>账号角色</td><td>{{ '管理员' if is_admin else '普通成员' }}</td></tr>
+            <tr><td>资料完善度</td><td>
+              {{ [profile.name, profile.sex, profile.email, profile.tel] | select | list | length }} / 4 项
+            </td></tr>
+            <tr><td>累计平均耗时</td><td class="mono">{{ stats.avg_latency_ms | ms }}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint" style="margin-top:10px">
+          识别参数（阈值、视频抽样）在 <a href="{{ url_for('pages.settings') }}">系统设置</a> 中调整；
+          我的记录见 <a href="{{ url_for('pages.img_records') }}">图片记录</a>。
+        </p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.PL_ME = { id: {{ profile.id | tojson }} };
+</script>
+<script src="{{ url_for('static', filename='js/personal.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import ui_icon %}
+
+{% block content %}
+{#-  三类记录页共用同一套列表 UI：只有「媒体形态」（图片 / 视频）与来源分组不同，
+     模板里用 kind 做分支，样式与交互全部复用，避免三份几乎一样的代码。  -#}
+<section class="card records-panel">
+  <div class="card-head">
+    <div class="ch-title"><h2>全部记录</h2></div>
+    <span class="hint" id="record-count" role="status">共 {{ total }} 条{% if total >= 200 %}（最多显示最近 200 条）{% endif %}</span>
+  </div>
+  <div class="card-body">
+    <div class="toolbar">
+      <div class="search">
+        {{ ui_icon('search') }}
+        <input class="input" id="q" type="search" placeholder="搜索车牌号或文件名…" aria-label="搜索记录">
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn ghost" type="button" id="export-btn">{{ ui_icon('download') }}导出 CSV</button>
+        <button class="btn ghost" type="button" id="reload-btn">{{ ui_icon('refresh') }}刷新</button>
+      </div>
+    </div>
+    <div class="toolbar toolbar-filters">
+      <div class="seg" role="group" aria-label="车牌类型筛选">
+        {% for item in type_filters %}
+        <a href="{{ item.href }}" class="{{ 'cur' if item.key == active_type else '' }}"
+           {% if item.key == active_type %}aria-current="page"{% endif %}>{{ item.label }}</a>
+        {% endfor %}
+      </div>
+      {% if sources | length > 1 %}
+      <div class="seg" role="group" aria-label="来源筛选">
+        <button type="button" class="cur" data-source="">全部来源</button>
+        {% for source in sources %}
+        <button type="button" data-source="{{ source.key }}">{{ source.label }}</button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="record-list" class="rec-grid" aria-live="polite">
+      {% if records %}
+      {% for row in records %}
+      {% set rec_data = {
+        "id": row.id, "kind": kind, "source": row.source_label,
+        "filename": row.filename, "texts": row.texts,
+        "plate_type": row.plate_type, "plate_type_label": row.plate_type_label,
+        "conf": row.conf, "det_conf": row.det_conf,
+        "time": row.time | dt, "latency_ms": row.latency_ms,
+        "num_plates": row.num_plates, "thumb_url": row.thumb_url,
+        "input_url": row.input_url, "ground_truth": row.ground_truth,
+        "correct": row.correct
+      } %}
+      <article class="rec-card" id="rec-{{ row.id }}" data-id="{{ row.id }}" data-source="{{ row.source }}"
+               data-plate-type="{{ row.plate_type }}"
+               data-record="{{ rec_data | tojson | forceescape }}"
+               data-search="{{ (row.plate ~ ' ' ~ row.filename) | lower }}">
+        {% if kind == 'videos' %}
+        <div class="rec-media">
+          {% if row.input_url %}
+          <video src="{{ row.input_url }}" preload="metadata" muted playsinline
+                 aria-label="视频 {{ row.filename }}"></video>
+          {% elif row.thumb_url %}
+          <img src="{{ row.thumb_url }}" alt="视频分析首帧" loading="lazy">
+          {% endif %}
+          <span class="rec-badge">{{ row.source_label }}</span>
+        </div>
+        {% else %}
+        <div class="rec-media">
+          {% if row.thumb_url or row.input_url %}
+          <img src="{{ row.thumb_url or row.input_url }}" alt="{{ row.plate or '识别结果' }} 的识别图" loading="lazy">
+          {% endif %}
+          <span class="rec-badge">{{ row.source_label }}</span>
+        </div>
+        {% endif %}
+
+        <div class="rec-body">
+          <div class="rec-plates">
+            {% for text in row.texts %}
+            <b class="mono">{{ text }}</b>
+            {% else %}
+            <b class="hint">未检出车牌</b>
+            {% endfor %}
+            {% if row.plate_type_label and row.texts %}
+            <span class="tag type-{{ row.plate_type }}">{{ row.plate_type_label }}</span>
+            {% endif %}
+          </div>
+          <div class="rec-meta">
+            <span>{{ row.time | dt }}</span>
+            <span class="mono">{{ row.latency_ms | ms }}</span>
+            <span class="tag {{ 'ok' if row.conf >= 0.8 else 'warn' if row.conf >= 0.6 else 'err' }}">{{ row.conf | conf }}</span>
+          </div>
+          <div class="rec-actions">
+            <button class="btn sm rec-detail-btn" type="button">{{ ui_icon('search') }}详情</button>
+            {% if kind == 'videos' and row.input_url %}
+            <a class="btn sm" href="{{ row.input_url }}" download="{{ row.filename }}">
+              {{ ui_icon('download') }}原视频
+            </a>
+            {% elif row.thumb_url %}
+            <a class="btn sm" href="{{ row.thumb_url }}" download="{{ row.plate or 'platelens' }}.jpg">
+              {{ ui_icon('download') }}保存图
+            </a>
+            {% endif %}
+            <button class="btn sm danger rec-del" type="button" data-id="{{ row.id }}">
+              {{ ui_icon('trash') }}删除
+            </button>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+      {% else %}
+      <div class="empty rec-empty">
+        {{ ui_icon('inbox') }}
+        <b>还没有{{ page_meta[active_page].title }}</b>
+        <p>完成一次{{ '视频' if kind == 'videos' else '摄像头' if kind == 'cameras' else '图片' }}识别后，记录会自动出现在这里。</p>
+      </div>
+      {% endif %}
+    </div>
+    <p class="rec-filter-empty" id="rec-filter-empty" hidden>当前筛选下没有记录，换个来源或清空搜索试试。</p>
+  </div>
+</section>
+
+<dialog class="dialog rec-detail" id="rec-detail" aria-labelledby="rec-detail-title">
+  <div class="rec-detail-head">
+    <h3 id="rec-detail-title">记录详情</h3>
+    <button class="rec-detail-close" type="button" aria-label="关闭详情">{{ ui_icon('x') }}</button>
+  </div>
+  <div class="rec-detail-body" id="rec-detail-body"></div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.PL_RECORDS = {
+    kind: {{ kind | tojson }},
+    group: {{ ('images' if kind == 'images' else 'videos' if kind == 'videos' else 'cameras') | tojson }},
+  };
+</script>
+<script src="{{ url_for('static', filename='js/records.js') }}" defer></script>
+{% endblock %}
