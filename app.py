@@ -5,6 +5,8 @@
     python app.py --port 8000     # 指定端口
     python app.py --host 0.0.0.0  # 局域网访问
     python app.py --no-preload    # 不预热模型，首次识别时再加载
+
+作者：YanQvQ · MIT License · https://github.com/YanQvQ/platelens
 """
 
 from __future__ import annotations

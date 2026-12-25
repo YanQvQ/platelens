@@ -950,6 +950,8 @@ input[type="range"] { accent-color: var(--accent); }
 .kv-table tr:last-child td { border-bottom: 0; }
 .kv-table td:first-child { color: var(--ink-3); width: 40%; padding-inline-end: 14px; }
 .kv-table td:last-child { overflow-wrap: anywhere; }
+.kv-table a { color: var(--accent); }
+.kv-table a:hover { text-decoration: underline; }
 
 /* —— 模型读数：一条横向五格，和指标条同族但更轻 —— */
 .model-readouts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }

@@ -1088,5 +1088,7 @@ gunicorn "platelens.web:create_app()" --bind 0.0.0.0:5000 --workers 1 --threads 
 - 仓库不包含数据集；训练数据与第三方权重的许可由各自提供方决定，MIT 不覆盖这部分内容。
 - `models/` 中的预训练权重若来自第三方，请同时遵守原始权重的许可条款。
 
+作者：**YanQvQ** · 源码：<https://github.com/YanQvQ/platelens>
+
 Copyright (c) 2026 YanQvQ
 

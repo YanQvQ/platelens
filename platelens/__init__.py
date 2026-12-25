@@ -11,4 +11,7 @@
 from __future__ import annotations
 
 __version__ = "1.0.0"
-__all__ = ["__version__"]
+__author__ = "YanQvQ"
+__license__ = "MIT"
+__url__ = "https://github.com/YanQvQ/platelens"
+__all__ = ["__version__", "__author__", "__license__", "__url__"]
