@@ -1,3 +1,11 @@
+# ============================================
+# PlateLens 车牌识别系统 - 通用工具：图像读写、推理结果结构、评估指标与 CRNN 识别网络
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-11-05
+# @File   : platelens/utils.py
+# ============================================
+
 """通用工具：图像读写、推理结果结构、评估指标与 CRNN 识别网络。"""
 
 from __future__ import annotations

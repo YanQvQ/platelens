@@ -1,3 +1,11 @@
+# ============================================
+# PlateLens 车牌识别系统 - 启动入口：命令行参数、预热与服务启动
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-10-27
+# @File   : app.py
+# ============================================
+
 """PlateLens 启动入口。
 
 用法：
@@ -5,8 +13,6 @@
     python app.py --port 8000     # 指定端口
     python app.py --host 0.0.0.0  # 局域网访问
     python app.py --no-preload    # 不预热模型，首次识别时再加载
-
-作者：YanQvQ · MIT License · https://github.com/YanQvQ/platelens
 """
 
 from __future__ import annotations

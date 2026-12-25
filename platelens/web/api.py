@@ -1,4 +1,12 @@
-﻿"""REST API（JSON），供各页面脚本调用。
+# ============================================
+# PlateLens 车牌识别系统 - REST API：识别、历史、用户与模型接口
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-10-28
+# @File   : platelens/web/api.py
+# ============================================
+
+"""REST API（JSON），供各页面脚本调用。
 
 接口：
     GET    /api/health        健康检查

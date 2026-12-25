@@ -1,3 +1,11 @@
+# ============================================
+# PlateLens 车牌识别系统 - 单元测试：YOLO 标注、字符表 / CTC、评估指标与 Web 接口
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-11-05
+# @File   : tests/test_all.py
+# ============================================
+
 """PlateLens 单元测试：YOLO 标注、字符表 / CTC、评估指标与 Web 接口。
 
 接口测试不加载模型，只验证路由、访问控制与按用户隔离的存储逻辑。

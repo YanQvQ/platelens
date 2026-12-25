@@ -1,3 +1,11 @@
+# ============================================
+# PlateLens 车牌识别系统 - 推理引擎：YOLOv8 检测 + CRNN/CTC 识别
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-10-27
+# @File   : platelens/engine.py
+# ============================================
+
 """推理引擎：YOLOv8 检测 + CRNN/CTC 识别。
 
 对 Web 服务和命令行脚本提供同一套接口：

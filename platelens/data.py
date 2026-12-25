@@ -1,3 +1,11 @@
+# ============================================
+# PlateLens 车牌识别系统 - 数据层：YOLO 标注读取、字符表与 CTC 解码、识别数据集
+# @Author : YanQvQ
+# @GitHub : https://github.com/YanQvQ
+# @Time   : 2026-11-05
+# @File   : platelens/data.py
+# ============================================
+
 """数据层：YOLO 标注读取、字符表与 CTC 解码、识别数据集。
 
 检测标注采用标准 YOLO 目录结构：``images/`` 下的每张图片对应 ``labels/``
